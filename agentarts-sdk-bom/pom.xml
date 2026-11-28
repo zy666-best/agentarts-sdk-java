@@ -53,6 +53,11 @@
             </dependency>
             <dependency>
                 <groupId>com.huaweicloud.agentarts</groupId>
+                <artifactId>agentarts-sdk-controlplane</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.huaweicloud.agentarts</groupId>
                 <artifactId>agentarts-sdk-runtime</artifactId>
                 <version>${revision}</version>
             </dependency>
