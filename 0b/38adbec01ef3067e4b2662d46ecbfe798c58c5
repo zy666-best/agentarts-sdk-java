@@ -1,0 +1,19 @@
+docs/cn/design/FE2026112500229-agentarts-union-sdk-design.md
+  s_be35cacf013ab2::t_6a6e68c229840a 1-1271
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.17",
+  "base_commit_sha": "0b38adbec01ef3067e4b2662d46ecbfe798c58c5",
+  "prompts": {},
+  "sessions": {
+    "s_be35cacf013ab2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "88dd0244-21aa-4483-a63c-443490d4b7cc",
+        "model": "maas-deepseek-v4.1-flash-1017"
+      },
+      "human_author": "z00797547 <zhuangyi5@huawei.com>"
+    }
+  }
+}
