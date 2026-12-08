@@ -52,6 +52,7 @@ agentarts-sdk-java/
 
 | 文档 | 说明 |
 |---|---|
+| [控制面 raw 通道](docs/cn/sdk_user_guide/control_plane_raw_channel.md) | 直接调用上游生成 client；新增管理面 API 仅需升级依赖版本，SDK 侧零改动 |
 | [环境变量配置](docs/cn/sdk_user_guide/environment_variables.md) | 所有环境变量、优先级链、Java 常量对照表 |
 | [运行时 SDK](docs/cn/sdk_user_guide/runtime_user_guide.md) | AgentArtsRuntimeApp 服务端 + RuntimeClient 双平面客户端 + LocalRuntimeClient 本地开发 |
 | [Memory SDK](docs/cn/sdk_user_guide/memory_user_guide.md) | MemoryClient 双平面架构、MemorySession、完整 API（25+ 方法） |
@@ -154,6 +155,25 @@ curl -X POST http://localhost:8080/invocations \
   -d '{"message": "Hello!"}'
 # {"result":"Hello from Java agent: Hello!"}
 ```
+
+## Control Plane (Raw Channel)
+
+Management-plane APIs are exposed through `ControlPlaneClient`, which hands back the generated
+Huawei Cloud SDK client as-is. New upstream APIs become callable by bumping
+`huaweicloud-sdk.version` alone — no wrapper methods to write.
+
+```java
+ControlPlaneClient cp = new ControlPlaneClient("cn-southwest-2");
+ListCoreRuntimesResponse resp = cp.getSyncClient()
+        .listCoreRuntimes(new ListCoreRuntimesRequest().withLimit(10));
+```
+
+Async calls return `CompletableFuture` via `cp.getAsyncClient()`. Existing high-level clients
+keep their signatures and return types; data-plane calls are unchanged.
+See the [Control Plane Raw Channel guide](docs/cn/sdk_user_guide/control_plane_raw_channel.md).
+
+> Java upstream releases are currently blocked at 3.1.225, so newly published management-plane
+> APIs will only become available once releases resume.
 
 ## agentscope-java Integration
 
