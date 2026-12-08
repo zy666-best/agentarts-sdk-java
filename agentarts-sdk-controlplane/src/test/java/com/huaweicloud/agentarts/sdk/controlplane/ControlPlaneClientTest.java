@@ -4,16 +4,24 @@ import com.huaweicloud.sdk.agentarts.v1.AgentArtsAsyncClient;
 import com.huaweicloud.sdk.agentarts.v1.AgentArtsClient;
 import com.huaweicloud.sdk.agentarts.v1.model.ListCoreRuntimesRequest;
 import com.huaweicloud.sdk.agentarts.v1.model.ListCoreRuntimesResponse;
+import com.huaweicloud.sdk.core.HcClient;
 import com.huaweicloud.sdk.core.auth.BasicCredentials;
 import com.huaweicloud.sdk.core.auth.ICredentialProvider;
 import com.huaweicloud.sdk.core.invoker.SyncInvoker;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Unit tests for the raw control-plane channel (FE2026112500229 SF-2).
@@ -111,5 +119,42 @@ class ControlPlaneClientTest {
         };
         assertThrows(IllegalStateException.class,
                 () -> new ControlPlaneClient(REGION, false, failing));
+    }
+
+    /** Security check (FE ch.9): TLS verification stays on unless explicitly disabled. */
+    @Test
+    void keepsTlsVerificationEnabledByDefault() throws Exception {
+        ControlPlaneClient cp = newClient();
+        assertFalse(readIgnoreSsl(cp.getSyncClient()));
+
+        ControlPlaneClient insecure = new ControlPlaneClient(REGION, true, testProvider());
+        assertTrue(readIgnoreSsl(insecure.getSyncClient()));
+    }
+
+    /** Security check (FE ch.9): the construction log must never contain AK/SK. */
+    @Test
+    void constructionLogOmitsCredentials() {
+        PrintStream originalErr = System.err;
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        System.setErr(new PrintStream(captured, true, StandardCharsets.UTF_8));
+        try {
+            newClient();
+        } finally {
+            System.setErr(originalErr);
+        }
+
+        String log = captured.toString(StandardCharsets.UTF_8);
+        assertFalse(log.contains("unit-test-ak"), "AK must not be logged");
+        assertFalse(log.contains("unit-test-sk"), "SK must not be logged");
+        assertTrue(log.contains(REGION), "region should be logged for diagnostics");
+        assertTrue(log.contains(EXPECTED_ENDPOINT), "endpoint should be logged for diagnostics");
+    }
+
+    /** The generated client keeps its HcClient protected; read it only for assertions. */
+    private static boolean readIgnoreSsl(AgentArtsClient client) throws Exception {
+        Field field = AgentArtsClient.class.getDeclaredField("hcClient");
+        field.setAccessible(true);
+        HcClient hcClient = (HcClient) field.get(client);
+        return hcClient.getHttpConfig().isIgnoreSSLVerification();
     }
 }
