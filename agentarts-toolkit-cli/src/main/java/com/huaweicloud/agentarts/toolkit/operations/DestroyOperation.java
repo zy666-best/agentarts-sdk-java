@@ -1,9 +1,13 @@
 package com.huaweicloud.agentarts.toolkit.operations;
 
+import com.huaweicloud.agentarts.sdk.controlplane.ControlPlaneClient;
 import com.huaweicloud.agentarts.sdk.core.Constants;
 import com.huaweicloud.agentarts.sdk.core.config.AgentArtsConfig;
 import com.huaweicloud.agentarts.sdk.core.config.AgentArtsConfigList;
-import com.huaweicloud.agentarts.sdk.service.runtime.RuntimeClient;
+import com.huaweicloud.sdk.agentarts.v1.model.CoreRunAgentRuntimeBasic;
+import com.huaweicloud.sdk.agentarts.v1.model.DeleteCoreRuntimeRequest;
+import com.huaweicloud.sdk.agentarts.v1.model.ListCoreRuntimesRequest;
+import com.huaweicloud.sdk.agentarts.v1.model.ListCoreRuntimesResponse;
 
 /**
  * Destroy operation: delete a deployed agent from Huawei Cloud.
@@ -48,9 +52,12 @@ public class DestroyOperation {
         }
 
         System.out.println("Destroying agent '" + name + "' in region " + actualRegion + "...");
-        try (RuntimeClient client = new RuntimeClient(actualRegion, !skipSsl)) {
-            boolean deleted = client.deleteAgentByName(name);
-            if (deleted) {
+        try {
+            ControlPlaneClient control = new ControlPlaneClient(actualRegion, skipSsl);
+            CoreRunAgentRuntimeBasic target = findByName(control, name);
+            if (target != null) {
+                control.getSyncClient().deleteCoreRuntime(
+                        new DeleteCoreRuntimeRequest().withRuntimeId(target.getId()));
                 System.out.println("Agent '" + name + "' destroyed successfully.");
                 return true;
             }
@@ -61,5 +68,20 @@ public class DestroyOperation {
             System.err.println("Failed to destroy agent '" + name + "': " + e.getMessage());
             throw e;
         }
+    }
+
+    /** Mirrors the facade lookup: same paging window and exact-name match. */
+    private static CoreRunAgentRuntimeBasic findByName(ControlPlaneClient control, String name) {
+        ListCoreRuntimesResponse response = control.getSyncClient().listCoreRuntimes(
+                new ListCoreRuntimesRequest().withName(name).withOffset(1).withLimit(10));
+        if (response.getItems() == null) {
+            return null;
+        }
+        for (CoreRunAgentRuntimeBasic item : response.getItems()) {
+            if (name.equals(item.getName())) {
+                return item;
+            }
+        }
+        return null;
     }
 }
