@@ -1,19 +1,18 @@
-# 控制面 raw 通道使用指南
+# 管理面API调用方式变更说明
 
-对应设计：[FE2026112500229](../design/FE2026112500229-agentarts-union-sdk-design.md)
+## 变更说明
 
-## 1. 双通道是什么
+> **须知**
+>
+> 为与华为云SDK保持同步更新，管理面方法的调用方式发生变更，需使用请求类构造参数，调用后返回对应的响应类。原有调用方式暂时保留，后续不再更新，计划下线，建议您尽快完成切换。
 
-AgentArts SDK 的**控制面**（管理面 OpenAPI）提供两条调用通道：
+管理面API指创建、查询、更新、删除云上资源的接口，例如智能体、智能体端点、网关、记忆空间、代码解释器的管理接口。
 
-| 通道 | 入口 | 形态 | 定位 |
-| --- | --- | --- | --- |
-| **raw**（主推） | `ControlPlaneClient` | 直接暴露上游生成 client，用户构造生成 `Request`、拿到生成 `Response` | 新增 API 零手写 |
-| **façade**（兼容） | `RuntimeClient` / `MemoryClient` 等既有高层方法 | SDK 自有命名、扁平参数、dict/POJO 返回 | 冻结兼容，后续下线 |
+**智能体调用、流式输出、文件上传下载等数据面接口的调用方式不变**，无需修改。
 
-**数据面**（`/invocations`、SSE/NDJSON/WebSocket、文件传输、V11 签名）不在本次范围，仍由 SDK 自研栈承载，用法不变。
+## 新的调用方式
 
-## 2. 快速开始
+通过`ControlPlaneClient`获取客户端，使用华为云SDK提供的请求类构造参数并发起调用，调用后返回对应的响应类。
 
 ### Java
 
@@ -28,7 +27,17 @@ ListCoreRuntimesResponse resp = cp.getSyncClient()
 System.out.println(resp.getTotal());
 ```
 
-异步：`cp.getAsyncClient().listCoreRuntimesAsync(req)` 返回 `CompletableFuture`。
+请求类通过`withXxx(...)`链式设置参数，响应类通过`getXxx()`读取字段。
+
+异步调用使用`cp.getAsyncClient()`，方法名以`Async`结尾，返回`CompletableFuture`：
+
+```java
+import java.util.concurrent.CompletableFuture;
+
+CompletableFuture<ListCoreRuntimesResponse> future = cp.getAsyncClient()
+        .listCoreRuntimesAsync(new ListCoreRuntimesRequest().withLimit(10));
+ListCoreRuntimesResponse resp = future.join();
+```
 
 Maven 依赖（版本由 BOM 统一管理）：
 
@@ -50,79 +59,59 @@ resp = cp.sync_client.list_core_runtimes(ListCoreRuntimesRequest(limit=10))
 print(resp.total)
 ```
 
-异步：`cp.async_client.list_core_runtimes_async(req)`。
+异步调用使用`cp.async_client`，方法名以`_async`结尾。
 
-## 3. 新增管理面 API 时怎么办
+## 各服务的方法对照
 
-**只需升级上游生成包版本，SDK 侧零改动。**
+具体方法名对照、请求类与响应类名称、调用示例，请参见对应服务的使用指导：
 
-1. 调整版本：Java 改 root POM 的 `huaweicloud-sdk.version`；Python 改 `pyproject.toml` 约束并刷新 `uv.lock`。
-2. 升级后新方法与新 `Request`/`Response` 类自动出现在 `getSyncClient()` / `sync_client` 上。
-3. 直接构造生成 `Request` 调用，**不需要在 SDK 里新增包装方法**。
+- [Runtime 使用指导](runtime_user_guide.md)（智能体、智能体端点）
+- [Tools 使用指导](tools_user_guide.md)（代码解释器）
+- [Gateway 使用指导](gateway_user_guide.md)（网关、网关目标）
+- [Memory 使用指导](memory_user_guide.md)（记忆空间）
 
-```java
-// 上游新增接口后，升版本即可直接调用，无需等待 SDK 发版
-cp.getSyncClient().createCoreSomethingNew(new CreateCoreSomethingNewRequest()...);
-```
+请求类与响应类的字段说明、是否必选、取值范围，请参见[API参考](https://support.huaweicloud.com/api-agentarts/agentarts_07_0001.html)。
 
-façade 不再新增包装方法；如需 agentarts 风格的高层命名，可自行在业务侧薄封装。
+## 配置项
 
-> **当前限制**：AgentArts **Java** SDK 上游发布因采购费用问题阻断，版本停在 **3.1.225**，新增 API 需待发布恢复。Python 侧不受此限制。
-
-## 4. 配置项
+区域与访问密钥的配置方式与原有方式一致，支持通过环境变量配置，详见[环境变量配置](environment_variables.md)。
 
 | 能力 | Java | Python |
 | --- | --- | --- |
-| region | 构造入参；为空时读 `HUAWEICLOUD_SDK_REGION` / `HUAWEICLOUD_REGION` / `OS_REGION_NAME` | 构造入参；为空时 `get_region()` |
-| endpoint | `AGENTARTS_CONTROL_ENDPOINT` 环境变量覆盖，否则 `https://agentarts.{region}.myhuaweicloud.com` | 同左 |
-| SSL | `ignoreSslVerification`（默认 false，即校验开启） | `verify_ssl`：`True` / `False` / CA 证书路径 |
-| 超时 | 第 5 个构造参数 `timeoutSeconds`（默认 30，作用于连接与读超时） | `timeout`（默认 30.0 秒） |
-| 重试 | `retryTimes`（0~30，默认 0）+ `withRetry(invoker)`，**仅对连接异常重试** | `retry_times`（默认 0），由上游 SDK 执行 |
+| 区域 | 构造入参；为空时从环境变量解析 | 构造入参；为空时从环境变量解析 |
+| 服务端地址 | `AGENTARTS_CONTROL_ENDPOINT`环境变量覆盖，否则按区域拼接 | 同左 |
+| SSL校验 | `ignoreSslVerification`，默认`false`（校验开启） | `verify_ssl`：`True` / `False` / CA证书路径 |
+| 超时 | 构造参数`timeoutSeconds`，默认30秒，作用于连接与读超时 | `timeout`，默认30秒 |
+| 重试 | 构造参数`retryTimes`，取值0~30，默认0；配合`withRetry(invoker)`使用，仅对连接异常重试 | `retry_times`，默认0 |
 
 Java 重试示例：
 
 ```java
+import com.huaweicloud.agentarts.sdk.service.auth.CredentialProviders;
+
 ControlPlaneClient cp = new ControlPlaneClient("cn-southwest-2", false,
         CredentialProviders.defaultBasicProvider(), 30, 3);
+ListCoreRuntimesRequest req = new ListCoreRuntimesRequest().withLimit(10);
 var invoker = cp.withRetry(cp.getSyncClient().listCoreRuntimesInvoker(req));
 ListCoreRuntimesResponse resp = invoker.invoke();
 ```
 
-凭据走既有 provider 链（环境变量 → profile → metadata），与 façade 一致。
+> 未提供项目ID时，SDK会在构造客户端阶段查询项目ID。离线环境或单元测试请设置`HUAWEICLOUD_SDK_PROJECT_ID`以避免该查询。
 
-> **提示**：未提供 `project_id` 时，上游凭据链会在构造阶段调用 IAM 查询 project id。离线环境或单元测试请设置 `HUAWEICLOUD_SDK_PROJECT_ID` 以短路该调用。
+## 异常说明
 
-## 5. 异常语义
-
-raw 通道**不吞异常、不转换异常**，保持上游语义：
+调用失败时抛出华为云SDK的异常，不做转换：
 
 | 场景 | Java | Python |
 | --- | --- | --- |
-| 凭据缺失/不完整 | `IllegalStateException` | 凭据链异常 |
-| HTTP 非 2xx | `ServiceResponseException` | `ClientRequestException` / `ServerResponseException` |
-| 反序列化失败 | Jackson 异常 | json 解析异常 |
-| SSL 校验失败 | `SSLHandshakeException` | `ssl.SSLError` |
+| 凭据缺失或不完整 | `IllegalStateException` | 凭据链异常 |
+| HTTP非2xx | `ServiceResponseException` | `ClientRequestException` / `ServerResponseException` |
+| SSL校验失败 | `SSLHandshakeException` | `ssl.SSLError` |
 
-构造时会输出一条 INFO 摘要日志（region、endpoint、超时、重试、SSL 模式、凭据来源类型、生成包版本），**不记录 AK/SK、Authorization、token 或请求体**。
+构造客户端时会输出一条摘要日志（区域、服务端地址、超时、重试、SSL模式、凭据来源类型、SDK版本），**不记录访问密钥、Authorization、token或请求体**。
 
-## 6. façade 兼容与演进
+## 原有调用方式
 
-- façade 现有方法的签名、参数、返回类型与异常保持不变，存量调用方无需改动。
-- façade 冻结在当前 API，仅接受安全/严重缺陷修复；破坏性变更统一走 raw + 新大版本。
-- 新代码建议直接使用 raw 通道。
+原有高层方法（如`RuntimeClient`、`CodeInterpreterClient`、`GatewayClient`、`MemoryClient`等提供的方法）的签名、参数、返回值与异常保持不变，存量代码无需改动即可继续运行。
 
-## 7. CLI 现状
-
-`agentarts destroy` 的控制面调用已迁移到 raw 通道（Java 与 Python 两侧），命令参数与输出不变。
-
-其余控制面调用暂留 façade，原因与解除条件：
-
-| 位置 | 保留原因 |
-| --- | --- |
-| `RuntimeResolver` 取访问地址 | 上游 `ShowCoreRuntimeResponse` 未放出 `access_endpoint`，补齐后迁移 |
-| `deploy` 创建分支 | 上游 `create.invoke_config` 字段不完整（Java 缺 `url_match_type`），补齐后迁移 |
-| `deploy` 更新分支 | `network_config` / `agent_gateway_id` 不在上游最新 API 设计中，属接口约束，保持原样 |
-
-这些场景均依赖上游 SDK 变更，而 Java 上游发布当前阻断，短期无法解除。
-
-`invoke` / `exec` / 文件上传下载等数据面命令，以及 SWR 镜像推送、本地 dev，始终不在迁移范围。
+这些方法后续不再更新，计划下线。新增代码建议直接使用本文的调用方式。

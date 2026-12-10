@@ -228,10 +228,16 @@ flowchart TD
 
 ### 3.3 三步上云
 
+> **须知**
+>
+> 为与华为云SDK保持同步更新，管理面方法的调用方式发生变更，需使用请求类构造参数，调用后返回对应的响应类。原有调用方式暂时保留，后续不再更新，计划下线，建议您尽快完成切换。
+
 ```bash
-# 1) 建 Memory Space（控制面，需 AK/SK）—— 产出 spaceId + 数据面 apiKey
-#    可用 SDK: new MemoryClient().createSpace("my-space")
-#    或用 CLI:  agentarts memory create-space --name my-space
+# 1) 建 Memory Space（管理面，需 AK/SK）—— 产出 spaceId + 数据面 apiKey
+#    新调用方式（推荐）: ControlPlaneClient.getSyncClient().createCoreSpace(...)，
+#    apiKey 需另行调用 createCoreSpaceApiKey 创建，详见 memory_user_guide.md 的“管理面方法调用”
+#    存量方法（暂时保留，后续不再更新，计划下线）: new MemoryClient().createSpace("my-space")
+#    或用 CLI:  agentarts memory create my-space
 
 # 2) 配置环境变量（demo 自带 .env + run-demo.sh 一键加载）
 cd agentarts-sdk-examples

@@ -52,7 +52,7 @@ agentarts-sdk-java/
 
 | 文档 | 说明 |
 |---|---|
-| [控制面 raw 通道](docs/cn/sdk_user_guide/control_plane_raw_channel.md) | 直接调用上游生成 client；新增管理面 API 仅需升级依赖版本，SDK 侧零改动 |
+| [管理面API调用方式变更](docs/cn/sdk_user_guide/management_plane_migration.md) | 管理面方法的新调用方式（请求类构造参数、返回响应类）；原有调用方式暂时保留，后续不再更新 |
 | [环境变量配置](docs/cn/sdk_user_guide/environment_variables.md) | 所有环境变量、优先级链、Java 常量对照表 |
 | [运行时 SDK](docs/cn/sdk_user_guide/runtime_user_guide.md) | AgentArtsRuntimeApp 服务端 + RuntimeClient 双平面客户端 + LocalRuntimeClient 本地开发 |
 | [Memory SDK](docs/cn/sdk_user_guide/memory_user_guide.md) | MemoryClient 双平面架构、MemorySession、完整 API（25+ 方法） |
@@ -156,11 +156,11 @@ curl -X POST http://localhost:8080/invocations \
 # {"result":"Hello from Java agent: Hello!"}
 ```
 
-## Control Plane (Raw Channel)
+## Management Plane API Changes
 
-Management-plane APIs are exposed through `ControlPlaneClient`, which hands back the generated
-Huawei Cloud SDK client as-is. New upstream APIs become callable by bumping
-`huaweicloud-sdk.version` alone — no wrapper methods to write.
+To stay in sync with the Huawei Cloud SDK, management-plane APIs now take a request object and
+return a response object. The previous call style still works but is no longer updated and will
+be retired; please migrate when convenient.
 
 ```java
 ControlPlaneClient cp = new ControlPlaneClient("cn-southwest-2");
@@ -169,11 +169,8 @@ ListCoreRuntimesResponse resp = cp.getSyncClient()
 ```
 
 Async calls return `CompletableFuture` via `cp.getAsyncClient()`. Existing high-level clients
-keep their signatures and return types; data-plane calls are unchanged.
-See the [Control Plane Raw Channel guide](docs/cn/sdk_user_guide/control_plane_raw_channel.md).
-
-> Java upstream releases are currently blocked at 3.1.225, so newly published management-plane
-> APIs will only become available once releases resume.
+keep their signatures and return types. Agent invocation, streaming and file transfer are unchanged.
+See the [management plane migration guide](docs/cn/sdk_user_guide/management_plane_migration.md).
 
 ## agentscope-java Integration
 
