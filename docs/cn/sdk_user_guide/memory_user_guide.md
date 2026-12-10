@@ -2,18 +2,18 @@
 
 AgentArts Memory SDK 提供对话记忆管理能力，支持空间管理、会话管理、消息存储和记忆搜索。
 
-> 生产建议：复用并关闭客户端；API Key 由环境或 Secret Manager 注入，不写入源码。同步与异步客户端共享相同的控制面/数据面契约。
+> 生产建议：复用并关闭客户端；API Key 由环境或 Secret Manager 注入，不写入源码。同步与异步客户端共享相同的管理面/数据面契约。
 
 ## 概述
 
-Memory SDK 采用**双平面架构**：
+Memory SDK 分为管理面与数据面两部分：
 
-- **控制平面**（AK/SK 签名）— 管理空间（Space）和 API Key
-- **数据平面**（API Key 认证）— 管理会话（Session）、消息（Message）和记忆（Memory）
+- **管理面**（AK/SK 签名）— 管理空间（Space）和 API Key
+- **数据面**（API Key 认证）— 管理会话（Session）、消息（Message）和记忆（Memory）
 
 ## 身份验证
 
-### 控制平面（AK/SK）
+### 管理面（AK/SK）
 
 ```bash
 export HUAWEICLOUD_SDK_AK="your-access-key"
@@ -25,7 +25,7 @@ $env:HUAWEICLOUD_SDK_AK = "your-access-key"
 $env:HUAWEICLOUD_SDK_SK = "your-secret-key"
 ```
 
-### 数据平面（API Key）
+### 数据面（API Key）
 
 ```bash
 export HUAWEICLOUD_SDK_MEMORY_API_KEY="your-memory-api-key"
@@ -55,7 +55,7 @@ import com.huaweicloud.agentarts.sdk.memory.model.*;
 import java.util.List;
 
 try (MemoryClient client = new MemoryClient()) {
-    // 创建空间（控制平面）
+    // 创建空间（管理面）
     SpaceInfo space = client.createSpace("my-space", 168, "测试空间");
 
     // 创建会话
@@ -122,6 +122,123 @@ try (AsyncMemorySession session = AsyncMemorySession.of("space-123", "user-456")
 
 包装外部 `MemoryClient` 构造的 session 不拥有该客户端；`of(...)` 创建的 session 会在关闭时释放内部客户端。失败的懒初始化可重试，并发订阅共享同一次初始化请求。
 
+## 管理面方法调用
+
+> **须知**
+>
+> 为与华为云SDK保持同步更新，管理面方法的调用方式发生变更，需使用请求类构造参数，调用后返回对应的响应类。原有调用方式暂时保留，后续不再更新，计划下线，建议您尽快完成切换。
+
+记忆空间的管理面方法通过`ControlPlaneClient`调用：使用华为云SDK提供的请求类构造参数，调用后返回对应的响应类。配置项与异常说明请参见[管理面API调用方式变更说明](management_plane_migration.md)。
+
+**表1** 存量管理面方法对照
+
+| 存量管理面方法（暂时保留） | 新方法 | 说明 |
+| --- | --- | --- |
+| `createSpace(name)` / `createSpace(name, messageTtlHours, description)` 等重载 | **createCoreSpace** | 创建记忆空间 |
+| `listSpaces()` / `listSpaces(limit, offset)` | **listCoreSpaces** | 查询记忆空间列表 |
+| `getSpace(spaceId)` | **showCoreSpace** | 获取记忆空间详情 |
+| `updateSpace(spaceId, name, description, messageTtlHours)` 等重载 | **updateCoreSpace** | 更新记忆空间 |
+| `deleteSpace(spaceId)` | **deleteCoreSpace** | 删除记忆空间 |
+| `listMemories(spaceId)` / `listMemories(spaceId, limit, offset, filters)` | **listCoreSpaceMemories** | 查询记忆列表 |
+| `createApiKey()` | **createCoreSpaceApiKey** | 创建 API Key |
+
+存量`createSpace`会自动创建 API Key 并回填到返回结果；新方法`createCoreSpace`不会自动创建 API Key，如需数据面访问请另行调用`createCoreSpaceApiKey`。存量`listMemories`使用数据面 API Key 认证；新方法`listCoreSpaceMemories`为管理面接口，使用 AK/SK 认证。
+
+**表2** 记忆空间管理方法请求与响应类
+
+| 新方法 | 请求类 | 响应类 |
+| --- | --- | --- |
+| createCoreSpace | CreateCoreSpaceRequest | CreateCoreSpaceResponse |
+| listCoreSpaces | ListCoreSpacesRequest | ListCoreSpacesResponse |
+| showCoreSpace | ShowCoreSpaceRequest | ShowCoreSpaceResponse |
+| updateCoreSpace | UpdateCoreSpaceRequest | UpdateCoreSpaceResponse |
+| deleteCoreSpace | DeleteCoreSpaceRequest | DeleteCoreSpaceResponse |
+| listCoreSpaceMemories | ListCoreSpaceMemoriesRequest | ListCoreSpaceMemoriesResponse |
+| createCoreSpaceApiKey | CreateCoreSpaceApiKeyRequest | CreateCoreSpaceApiKeyResponse |
+
+字段说明、是否必选、取值范围请参见API参考中对应接口页，例如[创建记忆空间](https://support.huaweicloud.com/api-agentarts/CreateCoreSpace.html)。请求类通过`withXxx(...)`链式设置参数，响应类通过`getXxx()`读取字段。
+
+> 请求类中的`spaceId`类型为`java.util.UUID`，响应类中`CoreSpace.getId()`同样返回`UUID`。若手上是字符串 ID，请用`UUID.fromString(id)`转换。
+
+**创建记忆空间**
+
+```java
+import com.huaweicloud.agentarts.sdk.controlplane.ControlPlaneClient;
+import com.huaweicloud.sdk.agentarts.v1.model.CreateCoreSpaceRequest;
+import com.huaweicloud.sdk.agentarts.v1.model.CreateCoreSpaceRequestBody;
+import com.huaweicloud.sdk.agentarts.v1.model.CreateCoreSpaceResponse;
+
+import java.util.UUID;
+
+ControlPlaneClient cp = new ControlPlaneClient("cn-southwest-2");
+CreateCoreSpaceResponse resp = cp.getSyncClient().createCoreSpace(
+        new CreateCoreSpaceRequest().withBody(new CreateCoreSpaceRequestBody()
+                .withName("your_space_name")));
+UUID spaceId = resp.getBody().getId();
+System.out.println(spaceId);
+```
+
+**查询记忆空间列表**
+
+```java
+import com.huaweicloud.sdk.agentarts.v1.model.CoreSpaceSummary;
+import com.huaweicloud.sdk.agentarts.v1.model.ListCoreSpacesRequest;
+import com.huaweicloud.sdk.agentarts.v1.model.ListCoreSpacesResponse;
+
+ListCoreSpacesResponse resp = cp.getSyncClient().listCoreSpaces(
+        new ListCoreSpacesRequest().withLimit(10));
+System.out.println(resp.getTotal());
+if (resp.getSpaces() != null) {
+    for (CoreSpaceSummary item : resp.getSpaces()) {
+        System.out.println(item.getId() + " " + item.getName());
+    }
+}
+```
+
+**查询记忆列表**
+
+```java
+import com.huaweicloud.sdk.agentarts.v1.model.ListCoreSpaceMemoriesRequest;
+import com.huaweicloud.sdk.agentarts.v1.model.ListCoreSpaceMemoriesResponse;
+import com.huaweicloud.sdk.agentarts.v1.model.MemoryRecord;
+
+ListCoreSpaceMemoriesResponse resp = cp.getSyncClient().listCoreSpaceMemories(
+        new ListCoreSpaceMemoriesRequest().withSpaceId(spaceId).withLimit(10));
+System.out.println(resp.getBody().getTotal());
+if (resp.getBody().getItems() != null) {
+    for (MemoryRecord item : resp.getBody().getItems()) {
+        System.out.println(item.getId() + " " + item.getContent());
+    }
+}
+```
+
+**创建 API Key**
+
+```java
+import com.huaweicloud.sdk.agentarts.v1.model.CreateCoreSpaceApiKeyRequest;
+import com.huaweicloud.sdk.agentarts.v1.model.CreateCoreSpaceApiKeyResponse;
+
+CreateCoreSpaceApiKeyResponse resp = cp.getSyncClient().createCoreSpaceApiKey(
+        new CreateCoreSpaceApiKeyRequest());
+System.out.println(resp.getId());
+```
+
+响应中的`getApiKey()`为密钥明文，请妥善保存，避免打印或写入日志。
+
+**异步调用**
+
+异步调用使用`cp.getAsyncClient()`，方法名以`Async`结尾，返回`CompletableFuture`：
+
+```java
+import java.util.concurrent.CompletableFuture;
+
+CompletableFuture<ListCoreSpacesResponse> future = cp.getAsyncClient()
+        .listCoreSpacesAsync(new ListCoreSpacesRequest().withLimit(10));
+ListCoreSpacesResponse resp = future.join();
+```
+
+会话管理、消息管理、记忆检索等数据面方法的调用方式不变，无需修改。
+
 ## API 参考
 
 ### 构造函数
@@ -137,7 +254,9 @@ MemoryClient client = new MemoryClient(regionName, apiKey);
 MemoryClient client = new MemoryClient();
 ```
 
-### 控制平面：空间管理
+### 存量管理面方法：空间管理
+
+> 存量方法，后续不再更新，计划下线。建议改用新方法，请参见[管理面方法调用](#管理面方法调用)。
 
 #### createSpace — 创建空间
 
@@ -190,7 +309,7 @@ ApiKeyInfo key = client.createApiKey();
 // key.getId() → Key ID
 ```
 
-### 数据平面：会话管理
+### 数据面：会话管理
 
 #### createMemorySession — 创建会话
 
@@ -203,7 +322,7 @@ SessionInfo session = client.createMemorySession(
 );
 ```
 
-### 数据平面：消息管理
+### 数据面：消息管理
 
 #### addMessages — 添加消息
 
@@ -251,7 +370,7 @@ List<MessageInfo> messages = client.getLastKMessages(sessionId, 10, spaceId);
 MessageInfo msg = client.getMessage("message-id", spaceId, sessionId);
 ```
 
-### 数据平面：记忆管理
+### 数据面：记忆管理
 
 #### searchMemories — 搜索记忆
 
@@ -269,6 +388,8 @@ MemorySearchResponse result = client.searchMemories(spaceId, filter);
 ```
 
 #### listMemories — 列出记忆
+
+> 存量方法，后续不再更新，计划下线。建议改用新方法`listCoreSpaceMemories`，请参见[管理面方法调用](#管理面方法调用)。
 
 ```java
 MemoryListResponse result = client.listMemories(spaceId);

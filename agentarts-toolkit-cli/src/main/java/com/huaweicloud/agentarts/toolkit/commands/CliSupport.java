@@ -57,6 +57,30 @@ public final class CliSupport {
         }
     }
 
+    /**
+     * Serialize and print a generated upstream SDK model as pretty JSON to stdout.
+     *
+     * <p>The shared CLI {@link #MAPPER} has no {@code JavaTimeModule}, so it cannot serialize the
+     * {@code OffsetDateTime} fields the generated responses declare. The upstream
+     * {@code com.huaweicloud.sdk.core.utils.JsonUtils} mapper is java.time-aware and writes ISO-8601
+     * text that matches the service wire (verified against live responses), so the model is
+     * serialized there first, then run through the same redact + pretty pipeline as
+     * {@link #printJson(Object)}. Key order is the model's declaration order.</p>
+     */
+    public static void printUpstreamJson(Object response) {
+        if (response == null) {
+            System.out.println("{}");
+            return;
+        }
+        try {
+            JsonNode tree = MAPPER.readTree(com.huaweicloud.sdk.core.utils.JsonUtils.toJSON(response));
+            System.out.println(MAPPER.writerWithDefaultPrettyPrinter()
+                    .writeValueAsString(redactSensitiveValues(tree)));
+        } catch (Exception e) {
+            fail("Unable to serialize CLI output safely");
+        }
+    }
+
     /** Return a deep copy with credential-like fields replaced by a fixed marker. */
     public static JsonNode redactSensitiveValues(JsonNode source) {
         if (source == null) return MAPPER.nullNode();

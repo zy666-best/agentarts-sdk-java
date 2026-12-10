@@ -1,0 +1,40 @@
+package com.huaweicloud.agentarts.sdk.controlplane.supplement;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.huaweicloud.sdk.core.SdkResponse;
+
+/**
+ * TEMPORARY SUPPLEMENT — space show/create/update response carrying the flat payload under
+ * {@code body}, matching the generated {@code ShowCoreSpaceResponse}/{@code CreateCoreSpaceResponse}/
+ * {@code UpdateCoreSpaceResponse} accessor shape ({@code getBody()}).
+ *
+ * <p>Upstream gap: the generated definitions declare no {@code body} response field, so the flat
+ * wire the service actually returns never reaches {@code getBody()} (it comes back null).
+ * {@link CoreSpaceBodyMeta} declares the missing {@code body} response field, which makes
+ * {@code HcClient} bind the whole flat payload into {@link CoreSpaceEx} and write it here — the same
+ * whole-body mechanism upstream uses for e.g. {@code ListOpsDatasetSchemas}. The CLI then reads
+ * {@code getBody()} exactly as it would from the generated response.</p>
+ *
+ * <p>DELETE THIS CLASS once upstream declares the {@code body} response field on the space
+ * operations; then the generated responses can be used directly.</p>
+ */
+public class CoreSpaceResponseEx extends SdkResponse {
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonProperty(value = "body")
+    private CoreSpaceEx body;
+
+    public CoreSpaceResponseEx withBody(CoreSpaceEx body) {
+        this.body = body;
+        return this;
+    }
+
+    public CoreSpaceEx getBody() {
+        return body;
+    }
+
+    public void setBody(CoreSpaceEx body) {
+        this.body = body;
+    }
+}

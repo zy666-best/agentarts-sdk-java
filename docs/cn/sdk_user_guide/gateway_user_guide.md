@@ -50,6 +50,129 @@ try (GatewayClient client = new GatewayClient()) {
 }
 ```
 
+## 管理面方法调用
+
+> **须知**
+>
+> 为与华为云SDK保持同步更新，管理面方法的调用方式发生变更，需使用请求类构造参数，调用后返回对应的响应类。原有调用方式暂时保留，后续不再更新，计划下线，建议您尽快完成切换。
+
+网关与网关目标的管理面方法通过`ControlPlaneClient`调用：使用华为云SDK提供的请求类构造参数，调用后返回对应的响应类。配置项与异常说明请参见[管理面API调用方式变更说明](management_plane_migration.md)。
+
+**表1** 存量管理面方法对照
+
+| 存量管理面方法（暂时保留） | 新方法 | 说明 |
+| --- | --- | --- |
+| `createGateway(name, description)` 等重载 | **createCoreGateway** | 创建网关 |
+| `updateGateway(gatewayId, description)` 等重载 | **updateCoreGateway** | 更新网关 |
+| `deleteGateway(gatewayId)` | **deleteCoreGateway** | 删除网关 |
+| `getGateway(gatewayId)` | **showCoreGateway** | 获取网关详情 |
+| `listGateways()` / `listGateways(name, limit, offset)` 等重载 | **listCoreGateways** | 查询网关列表 |
+| `createGatewayTarget(gatewayId, name, description)` 等重载 | **createCoreGatewayTarget** | 创建网关目标 |
+| `updateGatewayTarget(gatewayId, targetId, name, description, targetConfiguration, credentialProviderConfiguration)` | **updateCoreGatewayTarget** | 更新网关目标 |
+| `deleteGatewayTarget(gatewayId, targetId)` | **deleteCoreGatewayTarget** | 删除网关目标 |
+| `getGatewayTarget(gatewayId, targetId)` | **showCoreGatewayTarget** | 获取网关目标详情 |
+| `listGatewayTargets(gatewayId)` / `listGatewayTargets(gatewayId, limit, offset)` | **listCoreGatewayTargets** | 查询网关目标列表 |
+
+存量方法中的默认值填充（如默认 IAM agency、默认`credential_provider_configuration`）由 SDK 完成；新方法直接透传请求体，请按API参考构造参数。例如创建网关时如需指定 IAM 委托，请通过`withAgencyName(...)`显式设置，SDK 不再自动创建默认委托。
+
+**表2** 管理面方法请求与响应类
+
+| 新方法 | 请求类 | 响应类 | 参数说明 |
+| --- | --- | --- | --- |
+| createCoreGateway | CreateCoreGatewayRequest | CreateCoreGatewayResponse | [创建网关](https://support.huaweicloud.com/api-agentarts/CreateCoreGateway.html) |
+| updateCoreGateway | UpdateCoreGatewayRequest | UpdateCoreGatewayResponse | [网关](https://support.huaweicloud.com/api-agentarts/agentarts_07_0028.html) |
+| deleteCoreGateway | DeleteCoreGatewayRequest | DeleteCoreGatewayResponse | 同上 |
+| showCoreGateway | ShowCoreGatewayRequest | ShowCoreGatewayResponse | 同上 |
+| listCoreGateways | ListCoreGatewaysRequest | ListCoreGatewaysResponse | 同上 |
+| createCoreGatewayTarget | CreateCoreGatewayTargetRequest | CreateCoreGatewayTargetResponse | [创建网关目标](https://support.huaweicloud.com/api-agentarts/CreateCoreGatewayTarget.html) |
+| updateCoreGatewayTarget | UpdateCoreGatewayTargetRequest | UpdateCoreGatewayTargetResponse | [网关](https://support.huaweicloud.com/api-agentarts/agentarts_07_0028.html) |
+| deleteCoreGatewayTarget | DeleteCoreGatewayTargetRequest | DeleteCoreGatewayTargetResponse | 同上 |
+| showCoreGatewayTarget | ShowCoreGatewayTargetRequest | ShowCoreGatewayTargetResponse | 同上 |
+| listCoreGatewayTargets | ListCoreGatewayTargetsRequest | ListCoreGatewayTargetsResponse | 同上 |
+
+字段说明、是否必选、取值范围请参见[API参考](https://support.huaweicloud.com/api-agentarts/agentarts_07_0028.html)中对应接口页。请求类通过`withXxx(...)`链式设置参数，响应类通过`getXxx()`读取字段。
+
+> 请求类中的`gatewayId`、`targetId`类型为`java.util.UUID`，响应类的`getGatewayId()`、`getTargetId()`同样返回`UUID`。若手上是字符串 ID，请用`UUID.fromString(id)`转换。
+
+**创建网关**
+
+```java
+import com.huaweicloud.agentarts.sdk.controlplane.ControlPlaneClient;
+import com.huaweicloud.sdk.agentarts.v1.model.CreateCoreGatewayRequest;
+import com.huaweicloud.sdk.agentarts.v1.model.CreateCoreGatewayRequestBody;
+import com.huaweicloud.sdk.agentarts.v1.model.CreateCoreGatewayResponse;
+
+import java.util.UUID;
+
+ControlPlaneClient cp = new ControlPlaneClient("cn-southwest-2");
+CreateCoreGatewayResponse resp = cp.getSyncClient().createCoreGateway(
+        new CreateCoreGatewayRequest().withBody(new CreateCoreGatewayRequestBody()
+                .withName("your_gateway_name")));
+UUID gatewayId = resp.getGatewayId();
+System.out.println(gatewayId);
+```
+
+**查询网关列表**
+
+```java
+import com.huaweicloud.sdk.agentarts.v1.model.CoreGatewaySummary;
+import com.huaweicloud.sdk.agentarts.v1.model.ListCoreGatewaysRequest;
+import com.huaweicloud.sdk.agentarts.v1.model.ListCoreGatewaysResponse;
+
+ListCoreGatewaysResponse resp = cp.getSyncClient().listCoreGateways(
+        new ListCoreGatewaysRequest().withLimit(10));
+System.out.println(resp.getTotal());
+if (resp.getGateways() != null) {
+    for (CoreGatewaySummary item : resp.getGateways()) {
+        System.out.println(item.getGatewayId() + " " + item.getName());
+    }
+}
+```
+
+**创建网关目标**
+
+```java
+import com.huaweicloud.sdk.agentarts.v1.model.CoreGatewayMcpServerTargetConfiguration;
+import com.huaweicloud.sdk.agentarts.v1.model.CoreGatewayTargetConfiguration;
+import com.huaweicloud.sdk.agentarts.v1.model.CreateCoreGatewayTargetRequest;
+import com.huaweicloud.sdk.agentarts.v1.model.CreateCoreGatewayTargetRequestBody;
+import com.huaweicloud.sdk.agentarts.v1.model.CreateCoreGatewayTargetResponse;
+
+CreateCoreGatewayTargetResponse resp = cp.getSyncClient().createCoreGatewayTarget(
+        new CreateCoreGatewayTargetRequest()
+                .withGatewayId(gatewayId)
+                .withBody(new CreateCoreGatewayTargetRequestBody()
+                        .withName("your_target_name")
+                        .withTargetConfiguration(new CoreGatewayTargetConfiguration()
+                                .withMcpServer(new CoreGatewayMcpServerTargetConfiguration()
+                                        .withEndpoint("https://example.com/mcp")
+                                        .withServerType(CoreGatewayMcpServerTargetConfiguration.ServerTypeEnum.SSE)))));
+UUID targetId = resp.getTarget().getTargetId();
+```
+
+**删除网关**
+
+```java
+import com.huaweicloud.sdk.agentarts.v1.model.DeleteCoreGatewayRequest;
+
+cp.getSyncClient().deleteCoreGateway(
+        new DeleteCoreGatewayRequest().withGatewayId(gatewayId));
+```
+
+**异步调用**
+
+异步调用使用`cp.getAsyncClient()`，方法名以`Async`结尾，返回`CompletableFuture`：
+
+```java
+import java.util.concurrent.CompletableFuture;
+
+CompletableFuture<ListCoreGatewaysResponse> future = cp.getAsyncClient()
+        .listCoreGatewaysAsync(new ListCoreGatewaysRequest().withLimit(10));
+ListCoreGatewaysResponse resp = future.join();
+```
+
+网关会话、工具调用等数据面方法的调用方式不变，无需修改。
+
 ## API 参考
 
 ### 构造函数
@@ -62,7 +185,9 @@ GatewayClient client = new GatewayClient();
 GatewayClient client = new GatewayClient(false);
 ```
 
-### 网关管理
+### 存量管理面方法：网关管理
+
+> 存量方法，后续不再更新，计划下线。建议改用新方法，请参见[管理面方法调用](#管理面方法调用)。
 
 #### createGateway — 创建网关
 
@@ -109,7 +234,9 @@ RequestResult result = client.listGateways(
 );
 ```
 
-### 目标管理
+### 存量管理面方法：目标管理
+
+> 存量方法，后续不再更新，计划下线。建议改用新方法，请参见[管理面方法调用](#管理面方法调用)。
 
 #### createGatewayTarget — 创建目标
 
@@ -154,7 +281,7 @@ RequestResult result = client.listGatewayTargets("gateway-id", 10, 0);
 
 ## RequestResult 返回类型
 
-所有 Gateway API 方法返回 `RequestResult`：
+存量`GatewayClient`的所有方法返回`RequestResult`；新方法返回对应的响应类，请参见[管理面方法调用](#管理面方法调用)：
 
 | 属性 | 类型 | 说明 |
 |------|------|------|
@@ -178,7 +305,11 @@ if (!result.isSuccess()) {
 
 调用方应把非 2xx 当作失败，并记录状态码、request ID 和脱敏后的错误摘要。不要记录签名头、AK/SK、credential provider 返回值或完整响应头。
 
+新方法调用失败时直接抛出华为云SDK的异常（如`ServiceResponseException`），不做转换，详见[管理面API调用方式变更说明](management_plane_migration.md)。
+
 ## IAM agency 与分页
+
+以下 agency 自动创建与幂等处理逻辑仅在存量方法中生效；新方法`createCoreGateway`不会自动创建委托，请通过`withAgencyName(...)`显式指定。
 
 未显式传入 `agencyName` 时，SDK 会确保默认 agency 和系统策略存在：创建成功后读取嵌套的 agency ID；遇到 409 时按名称分页查找并复用；策略已绑定的 409 同样按幂等成功处理。401、403、429 和 5xx 会继续向上抛出。
 
