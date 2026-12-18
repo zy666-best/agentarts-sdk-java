@@ -4,11 +4,11 @@
 | --- | --- |
 | 版本 | 0.1.0 |
 | 分支 | `feature/management-plane-union-sdk`（PR #35） |
-| 提交 | `348c0ba` |
+| 提交 | `f3f7e2c` |
 | 上游 SDK | `huaweicloud-sdk-agentarts` 3.1.227 |
 | 构建时间 | 2026-12-18 |
 | 安装包 | `agentarts-distribution-0.1.0-dist.zip` |
-| SHA-256 | `46b9fbe3a89e4c7ca7345d9b7ceefb8c50d329cdee0c28cf614c44c66de3584a`（见 `SHA256SUMS.txt`） |
+| SHA-256 | `9fb211c9564d8899e6c7ea1f76cb41baeed8417b7dd34d0cef20815a6a0e9b3d`（见 `SHA256SUMS.txt`） |
 
 ## 包内容
 
@@ -58,7 +58,7 @@ java -jar lib/agentarts-toolkit-cli-0.1.0-standalone.jar --help
 
 ## 已验证与未验证
 
-- 已验证：全量单元测试通过（17 个模块构建成功）；解压后 CLI 能正常启动。
+- 已验证：全量单元测试通过（17 个模块构建成功，共 1018 个测试）；解压后 CLI 能正常启动。
 - 已验证（真实环境，只读，基于上游 3.1.227）：列出运行时、查询单个运行时（含顶层 `access_endpoint`）、列出记忆空间，均正常返回。
 - 输出变化：网关、网关目标的创建/查询/更新，以及记忆空间的创建/查询/更新，JSON 输出改为直接输出生成模型的序列化结果，不再保留服务端返回的未声明字段、原始键顺序和显式空值。
 - 未验证（真实环境）：创建、更新、销毁运行时，以及构建镜像时的架构对齐。打包机器没有 Docker，凭据也没有写权限。建议转测重点覆盖 `deploy` 的创建和更新两条路径，以及已有运行时与部署机器架构不一致的场景。
