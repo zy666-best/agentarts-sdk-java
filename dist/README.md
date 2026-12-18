@@ -66,3 +66,5 @@ java -jar lib/agentarts-toolkit-cli-0.1.0-standalone.jar --help
 ## 待服务端确认的已知事项
 
 更新已有运行时时，请求只包含上游更新接口声明的字段，不再发送 `network_config`、`agent_gateway_id`、`arch`，以及 `invoke_config` 中的文件传输配置和 `url_match_type`。如果服务端按整对象覆盖 `invoke_config`，已开启文件传输的运行时在重新部署后会被关闭。这一点在服务端确认覆盖语义之前保持现状。
+
+测试报告：`AgentArts-Java-SDK转测测试报告-20261218.md`（同目录）。
