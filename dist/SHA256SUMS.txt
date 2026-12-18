@@ -1,1 +1,1 @@
-46b9fbe3a89e4c7ca7345d9b7ceefb8c50d329cdee0c28cf614c44c66de3584a *agentarts-distribution-0.1.0-dist.zip
+9fb211c9564d8899e6c7ea1f76cb41baeed8417b7dd34d0cef20815a6a0e9b3d *agentarts-distribution-0.1.0-dist.zip
